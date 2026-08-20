@@ -1,0 +1,49 @@
+@import url("https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap");
+@import "tailwindcss";
+
+/* ----------------------------------------------------
+   Pixie Vendor — Design Tokens & Global Styles
+   ---------------------------------------------------- */
+
+/* Custom font utilities for Tailwind v4 */
+@utility font-display {
+  font-family: "Space Grotesk", sans-serif;
+}
+@utility font-mono {
+  font-family: "IBM Plex Mono", monospace;
+}
+
+/* Shake animation for login error */
+@keyframes shake {
+  10%,
+  90% {
+    transform: translateX(-2px);
+  }
+  20%,
+  80% {
+    transform: translateX(4px);
+  }
+  30%,
+  50%,
+  70% {
+    transform: translateX(-6px);
+  }
+  40%,
+  60% {
+    transform: translateX(6px);
+  }
+}
+
+/* Base font */
+body {
+  margin: 0;
+  font-family: "Inter", sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Reset root */
+#root {
+  width: 100%;
+  height: 100vh;
+}
