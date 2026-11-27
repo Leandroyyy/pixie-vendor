@@ -19,11 +19,9 @@ export function PhoneLayout() {
   };
 
   return (
-    <div className="flex h-full min-h-[720px] w-full items-stretch justify-center bg-stone-200 sm:items-center sm:py-6">
-      <div className="pixie-vendor relative flex h-full w-full max-w-[420px] flex-col overflow-hidden bg-white sm:h-[820px] sm:rounded-[2rem] sm:border sm:border-stone-300 sm:shadow-2xl">
-        {!isLogin && pdv && (
-          <Header pdv={pdv} onLogout={onLogout} />
-        )}
+    <div className="flex h-screen w-full items-stretch justify-center bg-stone-200 sm:items-center sm:p-6">
+      <div className="pixie-vendor relative flex h-full w-full sm:max-h-[820px] sm:max-w-[420px] flex-col overflow-hidden bg-white sm:rounded-3xl sm:border sm:border-stone-300 sm:shadow-2xl">
+        {!isLogin && pdv && <Header pdv={pdv} onLogout={onLogout} />}
 
         <div className="relative flex-1 overflow-hidden">
           <Outlet />

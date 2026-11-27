@@ -10,8 +10,11 @@ export const BRL = (n: number): string =>
 export const centsToBRL = (cents: number): string => BRL(cents / 100);
 
 /** Retorna a hora atual como HH:MM */
-export const nowHM = (): string =>
-  new Date().toLocaleTimeString("pt-BR", {
+export const nowHM = (): string => timeHM(new Date());
+
+/** Retorna a hora de uma data como HH:MM */
+export const timeHM = (date: string | Date): string =>
+  new Date(date).toLocaleTimeString("pt-BR", {
     hour: "2-digit",
     minute: "2-digit",
   });
@@ -25,6 +28,19 @@ export const todayLong = (): string =>
       month: "long",
     })
     .replace(/^\w/, (c) => c.toUpperCase());
+
+/** Normalização do campo "loja" (Fase 1.1 do plano v3). */
+export function normalizeSlug(raw: string): string {
+  return raw
+    .trim()
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/\s+/g, "-")
+    .replace(/[^a-z0-9-]/g, "")
+    .replace(/-+/g, "-")
+    .replace(/^-|-$/g, "");
+}
 
 /** Nomes fictícios de pagadores para mock */
 export const payerNames = [

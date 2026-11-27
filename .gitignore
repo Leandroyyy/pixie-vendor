@@ -12,6 +12,10 @@ dist
 dist-ssr
 *.local
 
+# Overrides locais de env — .env.development e .env.production são versionados
+.env
+.env.local
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json

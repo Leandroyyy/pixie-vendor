@@ -1,8 +1,12 @@
-import { Check, Loader2, X } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
-import { centsToBRL } from "../../lib/helpers";
-import type { PdvAccount } from "../../types";
-import { QrCodeSvg } from "../ui/QrCodeSvg";
+import { AlertTriangle, ArrowLeft, Check, Copy, RefreshCw } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { centsToBRL, timeHM } from "../../lib/helpers";
+import type {
+  AccountConfig,
+  PdvAccount,
+  Readiness,
+  Receipt,
+} from "../../types";
 
 // ---------------------------------------------------------------------------
 // Props
@@ -10,94 +14,165 @@ import { QrCodeSvg } from "../ui/QrCodeSvg";
 
 interface QrScreenProps {
   pdv: PdvAccount;
-  amountCents: number;
+  account: AccountConfig;
+  readiness: Readiness;
+  qrInfo: any;
+  receipts: Receipt[];
   onBack: () => void;
-  onConfirmed: (txid: string) => void;
 }
 
 // ---------------------------------------------------------------------------
 // Component
 // ---------------------------------------------------------------------------
 
-export function QrScreen({ pdv, amountCents, onBack, onConfirmed }: QrScreenProps) {
-  const txid = useMemo(
-    () => `${pdv.prefix}-${Math.floor(1000 + Math.random() * 9000)}`,
-    [pdv],
-  );
-  const [elapsed, setElapsed] = useState(0);
-  const [detected, setDetected] = useState(false);
+export function QrScreen({
+  pdv,
+  account,
+  readiness,
+  qrInfo,
+  receipts,
+  onBack,
+}: QrScreenProps) {
+  const [copied, setCopied] = useState(false);
+  const [flash, setFlash] = useState<Receipt | null>(null);
+  const prevReceiptsCount = useRef(receipts.length);
+
+  const blocked = !readiness.ready;
 
   useEffect(() => {
-    const tick = setInterval(() => setElapsed((e) => e + 1), 1000);
-    const delay = 3500 + Math.random() * 3500;
-    const done = setTimeout(() => {
-      setDetected(true);
-      setTimeout(() => onConfirmed(txid), 550);
-    }, delay);
-    return () => {
-      clearInterval(tick);
-      clearTimeout(done);
-    };
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+    if (receipts.length > prevReceiptsCount.current) {
+      // Assuming new receipts are at the beginning of the array
+      setFlash(receipts[0]);
+      const timer = setTimeout(() => setFlash(null), 2600);
+      prevReceiptsCount.current = receipts.length;
+      return () => clearTimeout(timer);
+    }
+  }, [receipts]);
 
-  const seed = `${txid}-${amountCents}`;
+  const copy = () => {
+    if (qrInfo?.emvPayload) {
+      navigator.clipboard?.writeText(qrInfo.emvPayload).catch(() => {});
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1600);
+    }
+  };
 
   return (
-    <div className="flex h-full flex-col bg-white">
+    <div className="relative flex h-full flex-col bg-white">
       <div className="flex items-center gap-3 border-b border-stone-100 px-4 py-3.5">
         <button
           onClick={onBack}
           className="flex h-9 w-9 items-center justify-center rounded-md text-stone-500 hover:bg-stone-50"
         >
-          <X className="h-4.5 w-4.5" />
+          <ArrowLeft className="h-4.5 w-4.5" />
         </button>
         <div className="font-display text-[15px] font-semibold text-stone-800">
-          Cobrar via Pix
+          QR Code do caixa
         </div>
       </div>
 
-      <div className="flex flex-1 flex-col items-center px-6 pt-6">
-        <div className="font-display text-[26px] font-semibold tabular-nums text-stone-800">
-          {centsToBRL(amountCents)}
+      {blocked ? (
+        <div className="flex flex-1 flex-col items-center justify-center px-8 text-center">
+          <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-amber-50 text-amber-600">
+            <AlertTriangle className="h-6 w-6" />
+          </div>
+          <div className="font-display text-[16px] font-semibold text-stone-800">
+            {readiness.inactiveAccount
+              ? "Conta suspensa"
+              : readiness.missingKeys
+                ? "Chave Pix ausente"
+                : readiness.missingCertificate
+                  ? "Certificado bancário ausente"
+                  : "Configuração pendente"}
+          </div>
+          <div className="mt-2 max-w-[280px] text-[13px] text-stone-500">
+            {
+              "Fale com o administrador do sistema para resolver as pendências deste caixa."
+            }
+          </div>
+          <button className="mt-6 flex items-center gap-2 rounded-lg border border-stone-200 px-4 py-2.5 text-[13px] font-medium text-stone-600 active:bg-stone-50">
+            <RefreshCw className="h-3.5 w-3.5" /> Verificar novamente
+          </button>
         </div>
+      ) : (
+        <div className="flex flex-1 flex-col items-center overflow-y-auto px-6 pt-5">
+          <div className="text-center">
+            <div className="font-display text-[15px] font-semibold text-stone-800">
+              {qrInfo?.merchantName || account.businessName}
+            </div>
+            <div className="mt-0.5 text-[12px] text-stone-400">
+              O cliente escaneia e digita o valor
+            </div>
+          </div>
 
-        <div
-          className={`mt-5 rounded-2xl border-2 p-3 transition-colors ${detected ? "border-emerald-300" : "border-stone-100"}`}
-        >
-          <QrCodeSvg seed={seed} size={200} />
-        </div>
+          <div className="mt-4 rounded-2xl border-2 border-stone-100 p-3">
+            {qrInfo?.imageUrlSvg ? (
+              <img
+                src={qrInfo.imageUrlSvg}
+                width={200}
+                height={200}
+                alt="QR Code Pix"
+              />
+            ) : (
+              <div className="flex h-[200px] w-[200px] items-center justify-center text-stone-300">
+                Carregando...
+              </div>
+            )}
+          </div>
 
-        <div className="mt-4 font-mono text-[11.5px] text-stone-400">
-          txid {txid}
-        </div>
+          <div className="mt-3 font-mono text-[11px] text-stone-400">
+            {pdv.name}
+          </div>
 
-        <div className="mt-6 flex items-center gap-2">
-          {detected ? (
-            <span className="flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1.5 text-[12.5px] font-medium text-emerald-700 ring-1 ring-emerald-200">
-              <Check className="h-3.5 w-3.5" strokeWidth={3} /> Pagamento
-              identificado
+          <button
+            onClick={copy}
+            className="mt-5 flex w-full max-w-[300px] items-center justify-center gap-2 rounded-xl bg-stone-100 px-4 py-3 text-[13.5px] font-medium text-stone-700 active:bg-stone-200"
+          >
+            {copied ? (
+              <>
+                <Check className="h-4 w-4 text-emerald-600" strokeWidth={3} />{" "}
+                Código copiado
+              </>
+            ) : (
+              <>
+                <Copy className="h-4 w-4" /> Copiar Pix Copia e Cola
+              </>
+            )}
+          </button>
+
+          <div className="mt-5 flex items-center gap-2">
+            <span className="relative flex h-2 w-2">
+              <span className="absolute h-2 w-2 animate-ping rounded-full bg-emerald-400 opacity-75" />
+              <span className="relative h-2 w-2 rounded-full bg-emerald-500" />
             </span>
-          ) : (
-            <span className="flex items-center gap-1.5 rounded-full bg-amber-50 px-3 py-1.5 text-[12.5px] font-medium text-amber-700 ring-1 ring-amber-200">
-              <span className="relative flex h-2 w-2">
-                <span className="absolute h-2 w-2 animate-ping rounded-full bg-amber-400 opacity-75" />
-                <span className="relative h-2 w-2 rounded-full bg-amber-500" />
-              </span>
-              Aguardando pagamento
+            <span className="text-[12.5px] text-stone-500">
+              Aguardando pagamentos neste caixa
             </span>
-          )}
-        </div>
-        <div className="mt-2 font-mono text-[11px] text-stone-300">
-          lendo extrato · {String(Math.floor(elapsed / 60)).padStart(2, "0")}:
-          {String(elapsed % 60).padStart(2, "0")}
-        </div>
-      </div>
+          </div>
 
-      <div className="px-5 pb-8 pt-4">
-        <div className="text-center text-[12px] text-stone-400">
-          Peça para o cliente escanear o QR Code ou usar o Pix Copia e Cola.
+          <div className="mb-6 mt-2 px-4 text-center font-mono text-[10.5px] leading-relaxed text-stone-300">
+            os pagamentos aparecem automaticamente
+            <br />
+            na lista de recebimentos
+          </div>
         </div>
-      </div>
+      )}
+
+      {flash && (
+        <div className="absolute inset-x-4 bottom-6 flex items-center gap-3 rounded-xl bg-emerald-950 px-4 py-3.5 shadow-lg">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-emerald-400 text-emerald-950">
+            <Check className="h-5 w-5" strokeWidth={3} />
+          </div>
+          <div className="min-w-0 flex-1">
+            <div className="font-display text-[15px] font-semibold tabular-nums text-white">
+              {centsToBRL(flash.amountCents)}
+            </div>
+            <div className="truncate text-[11.5px] text-emerald-300/80">
+              recebido de {flash.payerName} · {timeHM(flash.createdAt)}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
